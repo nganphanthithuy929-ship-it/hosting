@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bài tập 19 - Game Ghép Đôi Thẻ Bài</title>
+  <style>
+    :root {
+      --primary-color: #2c3e50;
+      --accent-color: #3498db;
+      --success-color: #2ecc71;
+      --bg-color: #ecf0f1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--primary-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+
+    .scoreboard {
+      font-size: 1.2rem;
+      font-weight: bold;
+      margin-bottom: 15px;
+    }
+
+    button {
+      background-color: var(--accent-color);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 1rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background-color: #2980b9;
+    }
+
+    /* Grid Layout & Responsive */
+    main {
+      display: grid;
+      gap: 15px;
+      width: 100%;
+      max-width: 600px;
+      perspective: 1000px; /* Tạo không gian 3D cho hiệu ứng lật */
+      margin-top: 10px;
+    }
+
+    /* Mobile: 2 cột */
+    @media (max-width: 767px) {
+      main {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* Desktop: 4 cột */
+    @media (min-width: 768px) {
+      main {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    /* Card Styling & 3D Animation */
+    .card {
+      height: 140px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .card:hover {
+      transform: scale(1.03);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+    }
+
+    /* Khi thẻ được lật */
+    .card.flipped {
+      transform: rotateY(180deg);
+    }
+
+    /* Khi thẻ đã khớp thành công */
+    .card.matched {
+      transform: rotateY(180deg) scale(0.95);
+      opacity: 0.8;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden; /* Ẩn mặt sau khi lật */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 2.5rem;
+      border-radius: 8px;
+      border: 2px solid white;
+    }
+
+    /* Mặt úp (Mặt sau của thẻ) */
+    .card-back {
+      background-color: var(--primary-color);
+      color: white;
+    }
+
+    /* Mặt ngửa (Mặt trước chứa nội dung) */
+    .card-front {
+      background-color: white;
+      transform: rotateY(180deg);
+    }
+
+    footer {
+      margin-top: auto;
+      padding-top: 20px;
+      font-size: 0.9rem;
+    }
+
+    .back-home {
+      display: inline-block;
+      margin-top: 15px;
+      color: var(--accent-color);
+      text-decoration: none;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Game Ghép Đôi Thẻ Bài</h1>
+    <div class="scoreboard">Số lượt click: <span id="move-count">0</span></div>
+    <button id="reset-btn">Chơi lại</button>
+  </header>
+
+  <main id="game-board"></main>
+
+  <footer>
+    <a href="bt_masv.html" class="back-home">← Quay về Trang chủ sinh viên</a>
+  </footer>
+
+  <script>
+    // Khởi tạo danh sách 4 cặp icon (Tổng cộng 8 thẻ)
+    const cardIcons = ['🦊', '🦊', '🐼', '🐼', '🐸', '🐸', '🦁', '🦁'];
+    
+    let flippedCards = [];
+    let matchedCount = 0;
+    let moves = 0;
+    let isLockBoard = false;
+
+    const gameBoard = document.getElementById('game-board');
+    const moveCountDisplay = document.getElementById('move-count');
+    const resetBtn = document.getElementById('reset-btn');
+
+    // 1. Hàm xáo trộn mảng (Fisher-Yates Shuffle)
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    // 2. Hàm khởi tạo và tạo cấu trúc HTML cho bàn cờ
+    function initGame() {
+      gameBoard.innerHTML = '';
+      flippedCards = [];
+      matchedCount = 0;
+      moves = 0;
+      isLockBoard = false;
+      moveCountDisplay.textContent = moves;
+
+      // Xáo trộn thẻ trước khi tạo
+      const shuffledIcons = shuffle([...cardIcons]);
+
+      // Tạo các thẻ bài bằng DOM động
+      shuffledIcons.forEach((icon, index) => {
+        const card = document.createElement('div');
+        card.classList.add('card');
+        card.dataset.icon = icon;
+        card.dataset.index = index;
+
+        card.innerHTML = `
+          <div class="card-back">❓</div>
+          <div class="card-front">${icon}</div>
+        `;
+
+        card.addEventListener('click', flipCard);
+        gameBoard.appendChild(card);
+      });
+    }
+
+    // 3. Logic lật thẻ bài
+    function flipCard() {
+      if (isLockBoard) return;
+      if (this.classList.contains('flipped') || this.classList.contains('matched')) return;
+
+      this.classList.add('flipped');
+      flippedCards.push(this);
+
+      // Tăng số lượt click lên
+      moves++;
+      moveCountDisplay.textContent = moves;
+
+      // Nếu đã lật đủ 2 thẻ thì tiến hành kiểm tra
+      if (flippedCards.length === 2) {
+        checkMatch();
+      }
+    }
+
+    // 4. Logic kiểm tra hai thẻ có khớp nhau không
+    function checkMatch() {
+      const [card1, card2] = flippedCards;
+      const isMatch = card1.dataset.icon === card2.dataset.icon;
+
+      if (isMatch) {
+        disableCards();
+      } else {
+        unflipCards();
+      }
+    }
+
+    // Nếu khớp: Giữ nguyên trạng thái ngửa
+    function disableCards() {
+      flippedCards[0].classList.add('matched');
+      flippedCards[1].classList.add('matched');
+      
+      matchedCount += 2;
+      flippedCards = [];
+
+      // Kiểm tra điều kiện chiến thắng (Khớp hết tất cả 8 thẻ)
+      if (matchedCount === cardIcons.length) {
+        setTimeout(() => {
+          alert(`Chúc mừng bạn đã chiến thắng sau ${moves} lượt click! 🎉`);
+        }, 500);
+      }
+    }
+
+    // Nếu không khớp: Úp ngược thẻ lại sau 1 giây
+    function unflipCards() {
+      isLockBoard = true;
+
+      setTimeout(() => {
+        flippedCards[0].classList.remove('flipped');
+        flippedCards[1].classList.remove('flipped');
+        flippedCards = [];
+        isLockBoard = false;
+      }, 1000);
+    }
+
+    // Lắng nghe sự kiện nút Reset
+    resetBtn.addEventListener('click', initGame);
+
+    // Tự động chạy game khi tải trang
+    document.addEventListener('DOMContentLoaded', initGame);
+  </script>
+</body>
+</html>
